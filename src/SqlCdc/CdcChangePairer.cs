@@ -37,7 +37,7 @@ internal static class CdcChangePairer
 
         foreach (var row in rows)
         {
-            var key = Convert.ToHexString(row.SeqVal);
+            var key = $"{Convert.ToHexString(row.Lsn)}-{Convert.ToHexString(row.SeqVal)}";
 
             switch (row.Operation)
             {
@@ -158,7 +158,7 @@ internal static class CdcChangePairer
 
     private static IReadOnlyDictionary<string, bool> ComputeMask(IReadOnlyList<string> columns, byte[] mask)
     {
-        var result = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, bool>(columns.Count, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < columns.Count; i++)
         {
             // __$update_mask is indexed from the end: ordinal 1 is the least significant bit of

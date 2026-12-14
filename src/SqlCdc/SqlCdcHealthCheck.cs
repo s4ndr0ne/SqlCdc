@@ -118,8 +118,12 @@ public sealed class SqlCdcHealthCheck : IHealthCheck
 
         if (_options.MaxTimeSinceLastPoll is { } maxAge)
         {
+            var graceWindowExpired = status.LeaderSince is null
+                || (DateTimeOffset.UtcNow - status.LeaderSince.Value) > maxAge;
             var stale = status.Tables
-                .Where(t => t.TimeSinceLastSuccessfulPoll is null || t.TimeSinceLastSuccessfulPoll > maxAge)
+                .Where(t => t.TimeSinceLastSuccessfulPoll is null
+                    ? graceWindowExpired
+                    : t.TimeSinceLastSuccessfulPoll > maxAge)
                 .ToList();
 
             if (stale.Count > 0)

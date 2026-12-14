@@ -6,6 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-14
+
+### Added
+
+- **Multi-watcher DI support via .NET 8+ Keyed Services**:
+  - `AddKeyedSqlCdc(name, configure)` and `AddKeyedSqlCdc(name, configuration, configure)` to register multiple independent `SqlCdcWatcher` instances and dedicated hosted services in the same container, with automatic name/lease isolation and keyed-first resolution for `ICdcStateStore`, `ICdcLeaseProvider`, `ICdcConnectionFactory`, and `ICdcDeadLetterSink`.
+  - `AddKeyedCdcChangeHandler<THandler>(watcherName, ...)`, `AddKeyedCdcBatchChangeHandler<THandler>(watcherName)`, and `AddKeyedCdcDeadLetterSink(watcherName, ...)` to scope handlers and dead-letter sinks to a specific watcher.
+  - `AddKeyedSqlCdc(watcherName, ...)` on `IHealthChecksBuilder` to register per-watcher health checks.
+
+### Fixed
+
+- Fixed a concurrency race between `SqlCdcWatcher.StopAsync` and a subsequent `StartAsync`: stop cleanup now tracks a run generation so a stale stop cannot complete the new run's channel, reset the lifecycle state back to `Idle`, or release the new run's lease.
+- Marked `SqlCdcWatcher._channel` as `volatile` so cross-thread readers (`Channel`, `Changes`, `GetStatus`, diagnostics) always observe the new channel after a restart.
+- Fixed `SqlCdcConnectionFactory` and `DelegateCdcConnectionFactory` unconditionally forcing `Encrypt=True`, which overrode explicit `Encrypt=False`/`Optional` settings, downgraded `Encrypt=Strict` to `Mandatory`, and rewrote caller-supplied connection strings on closed connections.
+- Fixed a false-positive CDC retention-gap warning on newly enabled tables in `FromBeginning` mode when `fn_cdc_get_min_lsn()` temporarily exceeds `fn_cdc_get_max_lsn()`.
+- Fixed `SqlApplicationLockLeaseProvider.TryAcquireAsync` returning `true` when holding a non-open connection instead of dropping and reacquiring it.
+- Fixed `SqlCdcDeadLetterSink.WriteAsync` potentially stalling delivery in an infinite retry loop when `HandlerName` or `ChangeKey` exceeds the column width, by defensively truncating metadata fields to their schema limits.
+- Extended the missing-object/conflict (`208`/`2714`) self-healing retry loop in `SqlCdcDeadLetterSink` to `ReadAsync` and both `DeleteAsync` overloads, and marked `CdcDeadLetterRecord.FailedAt` with `DateTimeKind.Utc`.
+- Fixed `SqlCdcHealthCheck` reporting `Degraded` immediately after leadership election when `MaxTimeSinceLastPoll` is configured and the first poll has not completed yet.
+- Keyed update image pairing in `CdcChangePairer` by `(StartLsn, SeqVal)` rather than `SeqVal` alone.
+- Pinned `Microsoft.Bcl.Cryptography` to `10.0.16` in `Directory.Packages.props` to resolve security advisory GHSA-jhxf-6qff-p2jg (`NU1903`).
+
+### Changed
+
+- Enabled `Microsoft.CodeAnalysis.PublicApiAnalyzers` with `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` (including `Microsoft.Extensions.DependencyInjection` extension methods) and updated `PackageValidationBaselineVersion` to `3.2.1`, removing the obsolete `1.0.0` `CompatibilitySuppressions.xml`.
+
+- Added OpenTelemetry tracing (`SqlCdc.HandleBatch`), handler duration/failure metrics, and `[CdcTable]` attribute filtering to `ICdcBatchChangeHandler` in `SqlCdcHostedService`, with attribute reflection cached per handler type.
+- Reduced SQL Server plan-cache churn by padding `MapLsnToTimeAsync` `VALUES` batches to fixed bucket sizes (at most 6 distinct plans instead of 500) and replacing `AddWithValue` with explicitly typed SQL parameters across `SqlCdcWatcher`, `SqlCdcStateStore`, `SqlCdcDeadLetterSink`, and `SqlApplicationLockLeaseProvider`.
+- Optimized `SqlCdcWatcher` row reading (pre-resolved column ordinals and pre-sized dictionaries), reused a single connection across table discovery in `StartAsync`, cached reflection metadata in `CdcChange.GetAfter<T>()` / `GetBefore<T>()`, and reduced allocations in `CdcChange.Key`.
+- Added eager validation for blank `schema` and `table` arguments in `SqlCdcWatcherBuilder.WatchTable` and `WatchTables`.
+- Added `.NET 8.0` and `.NET 10.0` target framework badges to `README.md`.
+
 ## [3.2.1] - 2026-10-27
 
 ### Fixed
@@ -285,6 +317,7 @@ consumer pinned to `Microsoft.Data.SqlClient` 6.x has to move as well.
 
 First release.
 
+[3.3.0]: https://github.com/s4ndr0ne/SqlCdc/compare/v3.2.1...v3.3.0
 [3.2.1]: https://github.com/s4ndr0ne/SqlCdc/compare/v3.2.0...v3.2.1
 [3.2.0]: https://github.com/s4ndr0ne/SqlCdc/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/s4ndr0ne/SqlCdc/compare/v3.0.0...v3.1.0

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -14,10 +15,13 @@ internal sealed class SqlCdcHostedService : BackgroundService
     /// <summary>Ceiling for the exponential backoff between handler attempts.</summary>
     private static readonly TimeSpan MaxHandlerBackoff = TimeSpan.FromMinutes(1);
 
+    private static readonly ConcurrentDictionary<Type, CdcTableAttribute[]> TableAttributeCache = new();
+
     private readonly SqlCdcWatcher _watcher;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<SqlCdcHostedService> _logger;
     private readonly ICdcDeadLetterSink? _deadLetterSink;
+    private readonly string? _watcherKey;
     private readonly bool _hasHandlers;
     private readonly bool _hasBatchHandlers;
 
@@ -25,12 +29,14 @@ internal sealed class SqlCdcHostedService : BackgroundService
         SqlCdcWatcher watcher,
         IServiceScopeFactory scopeFactory,
         ILogger<SqlCdcHostedService> logger,
-        ICdcDeadLetterSink? deadLetterSink = null)
+        ICdcDeadLetterSink? deadLetterSink = null,
+        string? watcherKey = null)
     {
         _watcher = watcher;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _deadLetterSink = deadLetterSink;
+        _watcherKey = watcherKey;
 
         // Checked here rather than in ExecuteAsync so the host fails to start with this exception
         // in hand, instead of starting and then stopping itself from a background failure.
@@ -182,20 +188,55 @@ internal sealed class SqlCdcHostedService : BackgroundService
         }
     }
 
+    private IEnumerable<ICdcChangeHandler> GetSingleHandlers(IServiceProvider sp) =>
+        _watcherKey is null
+            ? sp.GetServices<ICdcChangeHandler>()
+            : sp.GetKeyedServices<ICdcChangeHandler>(_watcherKey);
+
+    private IEnumerable<ICdcBatchChangeHandler> GetBatchHandlers(IServiceProvider sp) =>
+        _watcherKey is null
+            ? sp.GetServices<ICdcBatchChangeHandler>()
+            : sp.GetKeyedServices<ICdcBatchChangeHandler>(_watcherKey);
+
     private bool HasSingleHandlers()
     {
         using var scope = _scopeFactory.CreateScope();
-        return scope.ServiceProvider.GetServices<ICdcChangeHandler>().Any();
+        return GetSingleHandlers(scope.ServiceProvider).Any();
     }
 
     private bool HasBatchHandlers()
     {
         using var scope = _scopeFactory.CreateScope();
-        return scope.ServiceProvider.GetServices<ICdcBatchChangeHandler>().Any();
+        return GetBatchHandlers(scope.ServiceProvider).Any();
     }
 
     private static Type GetHandlerType(object handler) =>
         handler is ITableBoundChangeHandler bound ? bound.HandlerType : handler.GetType();
+
+    private static CdcTableAttribute[] GetTableAttributes(Type handlerType) =>
+        TableAttributeCache.GetOrAdd(
+            handlerType,
+            static t => t.GetCustomAttributes(typeof(CdcTableAttribute), inherit: true).Cast<CdcTableAttribute>().ToArray());
+
+    private static bool MatchesTableAttributes(Type handlerType, CdcChange change)
+    {
+        var tableAttrs = GetTableAttributes(handlerType);
+        if (tableAttrs.Length == 0)
+        {
+            return true;
+        }
+
+        foreach (var attr in tableAttrs)
+        {
+            if (string.Equals(attr.Table, change.SourceTable, StringComparison.OrdinalIgnoreCase) &&
+                (attr.Schema is null || string.Equals(attr.Schema, change.SourceSchema, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static bool HandlerMatches(ICdcChangeHandler handler, CdcChange change)
     {
@@ -213,33 +254,36 @@ internal sealed class SqlCdcHostedService : BackgroundService
             }
         }
 
-        var tableAttrs = GetHandlerType(handler).GetCustomAttributes(typeof(CdcTableAttribute), inherit: true);
-        if (tableAttrs.Length > 0)
-        {
-            var matches = false;
-            foreach (CdcTableAttribute attr in tableAttrs)
-            {
-                if (string.Equals(attr.Table, change.SourceTable, StringComparison.OrdinalIgnoreCase) &&
-                    (attr.Schema is null || string.Equals(attr.Schema, change.SourceSchema, StringComparison.OrdinalIgnoreCase)))
-                {
-                    matches = true;
-                    break;
-                }
-            }
+        return MatchesTableAttributes(GetHandlerType(handler), change);
+    }
 
-            if (!matches)
+    private static IReadOnlyList<CdcChange> FilterBatchForHandler(ICdcBatchChangeHandler handler, IReadOnlyList<CdcChange> batch)
+    {
+        var handlerType = GetHandlerType(handler);
+        var tableAttrs = GetTableAttributes(handlerType);
+        if (tableAttrs.Length == 0)
+        {
+            return batch;
+        }
+
+        List<CdcChange>? matched = null;
+        for (var i = 0; i < batch.Count; i++)
+        {
+            var change = batch[i];
+            if (MatchesTableAttributes(handlerType, change))
             {
-                return false;
+                matched ??= new List<CdcChange>(batch.Count);
+                matched.Add(change);
             }
         }
 
-        return true;
+        return matched ?? (IReadOnlyList<CdcChange>)[];
     }
 
     private async Task DispatchAsync(CdcChange change, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
-        var handlers = scope.ServiceProvider.GetServices<ICdcChangeHandler>().ToList();
+        var handlers = GetSingleHandlers(scope.ServiceProvider).ToList();
         for (var i = 0; i < handlers.Count; i++)
         {
             if (HandlerMatches(handlers[i], change))
@@ -259,7 +303,7 @@ internal sealed class SqlCdcHostedService : BackgroundService
 
         if (_hasHandlers)
         {
-            var singleHandlers = scope.ServiceProvider.GetServices<ICdcChangeHandler>().ToList();
+            var singleHandlers = GetSingleHandlers(scope.ServiceProvider).ToList();
             foreach (var change in batch)
             {
                 for (var i = 0; i < singleHandlers.Count; i++)
@@ -272,10 +316,14 @@ internal sealed class SqlCdcHostedService : BackgroundService
             }
         }
 
-        var batchHandlers = scope.ServiceProvider.GetServices<ICdcBatchChangeHandler>().ToList();
+        var batchHandlers = GetBatchHandlers(scope.ServiceProvider).ToList();
         for (var i = 0; i < batchHandlers.Count; i++)
         {
-            await InvokeBatchHandlerAsync(batchHandlers[i], i, batch, ct);
+            var filtered = FilterBatchForHandler(batchHandlers[i], batch);
+            if (filtered.Count > 0)
+            {
+                await InvokeBatchHandlerAsync(batchHandlers[i], i, filtered, ct);
+            }
         }
 
         foreach (var change in batch)
@@ -288,8 +336,9 @@ internal sealed class SqlCdcHostedService : BackgroundService
         ICdcBatchChangeHandler initialHandler, int handlerIndex, IReadOnlyList<CdcChange> batch, CancellationToken ct)
     {
         var handler = initialHandler;
-        var handlerName = handler.GetType().Name;
+        var handlerName = GetHandlerType(handler).Name;
         var maxAttempts = _watcher.Options.MaxHandlerAttempts;
+        var sampleChange = batch[0];
 
         for (var attempt = 1; ; attempt++)
         {
@@ -298,12 +347,26 @@ internal sealed class SqlCdcHostedService : BackgroundService
             {
                 if (retryScope is not null)
                 {
-                    handler = retryScope.ServiceProvider.GetServices<ICdcBatchChangeHandler>().ElementAt(handlerIndex);
+                    handler = GetBatchHandlers(retryScope.ServiceProvider).ElementAt(handlerIndex);
                 }
 
+                ActivityLink[]? links = sampleChange.TraceContext is { } tc
+                    ? [new ActivityLink(tc)]
+                    : null;
+
+                using var activity = SqlCdcDiagnostics.ActivitySource.StartActivity(
+                    "SqlCdc.HandleBatch", ActivityKind.Consumer, parentContext: default, tags: null, links: links);
+                activity?.SetTag("watcher", _watcher.Name);
+                activity?.SetTag("capture_instance", sampleChange.CaptureInstance);
+                activity?.SetTag("handler", handlerName);
+                activity?.SetTag("batch_size", batch.Count);
+                activity?.SetTag("attempt", attempt);
+
+                var startedAt = Stopwatch.GetTimestamp();
                 try
                 {
                     await handler.HandleBatchAsync(batch, ct);
+                    RecordHandlerDuration(handlerName, sampleChange, "success", startedAt);
                     return;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -313,6 +376,10 @@ internal sealed class SqlCdcHostedService : BackgroundService
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
                     failure = ex;
+                    var attemptWillRetry = attempt < maxAttempts;
+                    activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                    RecordHandlerDuration(handlerName, sampleChange, attemptWillRetry ? "retry" : "failed", startedAt);
+                    SqlCdcDiagnostics.HandlerFailures.Add(1, HandlerTags(handlerName, sampleChange));
                 }
             }
 
@@ -368,7 +435,7 @@ internal sealed class SqlCdcHostedService : BackgroundService
             {
                 if (retryScope is not null)
                 {
-                    handler = retryScope.ServiceProvider.GetServices<ICdcChangeHandler>().ElementAt(handlerIndex);
+                    handler = GetSingleHandlers(retryScope.ServiceProvider).ElementAt(handlerIndex);
                 }
 
                 ActivityLink[]? links = change.TraceContext is { } tc

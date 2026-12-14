@@ -15,18 +15,14 @@
 
   <!-- Compares the built package against the last published one and fails the build on a change
        that would break a consumer, so a breaking change is a decision rather than an accident.
-
-       The baseline is the newest version on nuget.org, not the version being built: pointing it at
-       an unpublished version fails the restore with NU1102. So it stays at 1.0.0 while 2.0.0 is
-       built, and moves to 2.0.0 once 2.0.0 is published — at which point
-       CompatibilitySuppressions.xml, which lists the breaks 2.0.0 made against 1.0.0, goes away
-       with it. -->
+       Update PackageValidationBaselineVersion to the newly published version after each release. -->
   <PropertyGroup>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.0.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>3.2.1</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
@@ -37,6 +33,11 @@
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
   </ItemGroup>
 
   <ItemGroup>

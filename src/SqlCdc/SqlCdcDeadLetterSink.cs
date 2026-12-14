@@ -97,16 +97,16 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
 
                 var change = deadLetter.Change;
                 await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
-                cmd.Parameters.AddWithValue("@captureInstance", change.CaptureInstance);
-                cmd.Parameters.AddWithValue("@sourceSchema", change.SourceSchema);
-                cmd.Parameters.AddWithValue("@sourceTable", change.SourceTable);
-                cmd.Parameters.AddWithValue("@operation", change.Operation.ToString());
-                cmd.Parameters.AddWithValue("@changeKey", change.Key);
+                cmd.Parameters.Add("@captureInstance", SqlDbType.NVarChar, 128).Value = Truncate(change.CaptureInstance, 128);
+                cmd.Parameters.Add("@sourceSchema", SqlDbType.NVarChar, 128).Value = Truncate(change.SourceSchema, 128);
+                cmd.Parameters.Add("@sourceTable", SqlDbType.NVarChar, 128).Value = Truncate(change.SourceTable, 128);
+                cmd.Parameters.Add("@operation", SqlDbType.NVarChar, 20).Value = Truncate(change.Operation.ToString(), 20);
+                cmd.Parameters.Add("@changeKey", SqlDbType.NVarChar, 64).Value = Truncate(change.Key, 64);
                 cmd.Parameters.Add("@commitTime", SqlDbType.DateTime2).Value =
                     change.CommitTime == default ? DBNull.Value : change.CommitTime;
                 cmd.Parameters.Add("@payload", SqlDbType.NVarChar, -1).Value = SerializePayload(change);
-                cmd.Parameters.AddWithValue("@handlerName", deadLetter.HandlerName);
-                cmd.Parameters.AddWithValue("@attempts", deadLetter.Attempts);
+                cmd.Parameters.Add("@handlerName", SqlDbType.NVarChar, 256).Value = Truncate(deadLetter.HandlerName, 256);
+                cmd.Parameters.Add("@attempts", SqlDbType.Int).Value = deadLetter.Attempts;
                 cmd.Parameters.Add("@error", SqlDbType.NVarChar, -1).Value = deadLetter.Error.ToString();
                 cmd.Parameters.Add("@failedAt", SqlDbType.DateTime2).Value = deadLetter.FailedAt.UtcDateTime;
 
@@ -137,40 +137,50 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
             throw new ArgumentOutOfRangeException(nameof(maxCount), "Max count must be positive.");
         }
 
-        await EnsureTableAsync(cancellationToken);
-        await using var conn = await _connections.OpenConnectionAsync(cancellationToken);
-        var sql =
-            $"""
-             SELECT TOP (@top)
-                 Id, CaptureInstance, SourceSchema, SourceTable, Operation, ChangeKey,
-                 CommitTime, Payload, HandlerName, Attempts, Error, FailedAt
-             FROM {TableName}
-             ORDER BY Id ASC;
-             """;
-
-        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
-        cmd.Parameters.Add("@top", SqlDbType.Int).Value = maxCount;
-        await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
-
-        var list = new List<CdcDeadLetterRecord>();
-        while (await reader.ReadAsync(cancellationToken))
+        for (var attempt = 0; ; attempt++)
         {
-            list.Add(new CdcDeadLetterRecord(
-                reader.GetInt64(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                reader.GetString(3),
-                reader.GetString(4),
-                reader.GetString(5),
-                await reader.IsDBNullAsync(6, cancellationToken) ? null : reader.GetDateTime(6),
-                await reader.IsDBNullAsync(7, cancellationToken) ? null : reader.GetString(7),
-                reader.GetString(8),
-                reader.GetInt32(9),
-                await reader.IsDBNullAsync(10, cancellationToken) ? null : reader.GetString(10),
-                reader.GetDateTime(11)));
-        }
+            await EnsureTableAsync(cancellationToken);
+            try
+            {
+                await using var conn = await _connections.OpenConnectionAsync(cancellationToken);
+                var sql =
+                    $"""
+                     SELECT TOP (@top)
+                         Id, CaptureInstance, SourceSchema, SourceTable, Operation, ChangeKey,
+                         CommitTime, Payload, HandlerName, Attempts, Error, FailedAt
+                     FROM {TableName}
+                     ORDER BY Id ASC;
+                     """;
 
-        return list;
+                await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
+                cmd.Parameters.Add("@top", SqlDbType.Int).Value = maxCount;
+                await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+
+                var list = new List<CdcDeadLetterRecord>();
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    list.Add(new CdcDeadLetterRecord(
+                        reader.GetInt64(0),
+                        reader.GetString(1),
+                        reader.GetString(2),
+                        reader.GetString(3),
+                        reader.GetString(4),
+                        reader.GetString(5),
+                        await reader.IsDBNullAsync(6, cancellationToken) ? null : reader.GetDateTime(6),
+                        await reader.IsDBNullAsync(7, cancellationToken) ? null : reader.GetString(7),
+                        reader.GetString(8),
+                        reader.GetInt32(9),
+                        await reader.IsDBNullAsync(10, cancellationToken) ? null : reader.GetString(10),
+                        DateTime.SpecifyKind(reader.GetDateTime(11), DateTimeKind.Utc)));
+                }
+
+                return list;
+            }
+            catch (SqlException ex) when (IsMissingObjectOrConflict(ex) && attempt == 0)
+            {
+                InvalidateTableCache();
+            }
+        }
     }
 
     /// <summary>
@@ -178,13 +188,23 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
     /// </summary>
     public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
-        await EnsureTableAsync(cancellationToken);
-        await using var conn = await _connections.OpenConnectionAsync(cancellationToken);
-        var sql = $"DELETE FROM {TableName} WHERE Id = @id;";
-        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
-        cmd.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
-        var rows = await cmd.ExecuteNonQueryAsync(cancellationToken);
-        return rows > 0;
+        for (var attempt = 0; ; attempt++)
+        {
+            await EnsureTableAsync(cancellationToken);
+            try
+            {
+                await using var conn = await _connections.OpenConnectionAsync(cancellationToken);
+                var sql = $"DELETE FROM {TableName} WHERE Id = @id;";
+                await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
+                cmd.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
+                var rows = await cmd.ExecuteNonQueryAsync(cancellationToken);
+                return rows > 0;
+            }
+            catch (SqlException ex) when (IsMissingObjectOrConflict(ex) && attempt == 0)
+            {
+                InvalidateTableCache();
+            }
+        }
     }
 
     /// <summary>
@@ -194,13 +214,26 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(changeKey);
 
-        await EnsureTableAsync(cancellationToken);
-        await using var conn = await _connections.OpenConnectionAsync(cancellationToken);
-        var sql = $"DELETE FROM {TableName} WHERE ChangeKey = @key;";
-        await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
-        cmd.Parameters.AddWithValue("@key", changeKey);
-        return await cmd.ExecuteNonQueryAsync(cancellationToken);
+        for (var attempt = 0; ; attempt++)
+        {
+            await EnsureTableAsync(cancellationToken);
+            try
+            {
+                await using var conn = await _connections.OpenConnectionAsync(cancellationToken);
+                var sql = $"DELETE FROM {TableName} WHERE ChangeKey = @key;";
+                await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
+                cmd.Parameters.Add("@key", SqlDbType.NVarChar, 64).Value = Truncate(changeKey, 64);
+                return await cmd.ExecuteNonQueryAsync(cancellationToken);
+            }
+            catch (SqlException ex) when (IsMissingObjectOrConflict(ex) && attempt == 0)
+            {
+                InvalidateTableCache();
+            }
+        }
     }
+
+    internal static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength];
 
     /// <summary>
     /// Errors that mean the table's existence changed between EnsureTableAsync and the statement:
@@ -312,7 +345,7 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
                 {
                     CommandTimeout = _commandTimeoutSeconds,
                 };
-                check.Parameters.AddWithValue("@tableName", TableName);
+                check.Parameters.Add("@tableName", SqlDbType.NVarChar, 261).Value = TableName;
 
                 if ((int)(await check.ExecuteScalarAsync(cancellationToken))! == 0)
                 {
@@ -321,7 +354,7 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
                         "create it. Provision it with scripts/create-state-tables.sql, or allow creation.");
                 }
 
-                _tableEnsured = true;
+                Volatile.Write(ref _tableEnsured, true);
                 return;
             }
 
@@ -346,7 +379,7 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
                  """;
 
             await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
-            cmd.Parameters.AddWithValue("@tableName", TableName);
+            cmd.Parameters.Add("@tableName", SqlDbType.NVarChar, 261).Value = TableName;
             try
             {
                 await cmd.ExecuteNonQueryAsync(cancellationToken);
@@ -357,7 +390,7 @@ public sealed class SqlCdcDeadLetterSink : ICdcDeadLetterSink
                 // The table exists, which is all this method has to ensure.
             }
 
-            _tableEnsured = true;
+            Volatile.Write(ref _tableEnsured, true);
         }
         finally
         {

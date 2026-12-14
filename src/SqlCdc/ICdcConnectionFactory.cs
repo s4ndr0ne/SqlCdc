@@ -37,10 +37,9 @@ public sealed class SqlCdcConnectionFactory : ICdcConnectionFactory
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        var builder = new SqlConnectionStringBuilder(connectionString)
-        {
-            Encrypt = true
-        };
+        // Preserve the caller's explicit Encrypt setting (including Encrypt=Strict or Encrypt=False);
+        // Microsoft.Data.SqlClient already defaults Encrypt to Mandatory when omitted.
+        var builder = new SqlConnectionStringBuilder(connectionString);
 
         _connectionString = builder.ConnectionString;
         _accessTokenCallback = accessTokenCallback;
@@ -103,15 +102,10 @@ internal sealed class DelegateCdcConnectionFactory : ICdcConnectionFactory
             ?? throw new InvalidOperationException("The connection factory returned null.");
 
         // The contract asks for an open connection, but handing back a configured-but-closed one
-        // is an easy mistake and cheap to absorb.
+        // is an easy mistake and cheap to absorb. Do not rewrite ConnectionString here: doing so
+        // would override Encrypt=Strict/False and could strip credentials when Persist Security Info=False.
         if (connection.State != System.Data.ConnectionState.Open)
         {
-            var builder = new SqlConnectionStringBuilder(connection.ConnectionString)
-            {
-                Encrypt = true
-            };
-            connection.ConnectionString = builder.ConnectionString;
-
             try
             {
                 await connection.OpenAsync(cancellationToken);

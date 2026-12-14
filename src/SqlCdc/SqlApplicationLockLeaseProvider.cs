@@ -114,7 +114,12 @@ public sealed class SqlApplicationLockLeaseProvider : ICdcLeaseProvider
 
             if (_connection is not null)
             {
-                return true;
+                if (_connection.State == ConnectionState.Open)
+                {
+                    return true;
+                }
+
+                await DropConnectionAsync();
             }
 
             var connection = await _connections.OpenConnectionAsync(cancellationToken);
@@ -125,10 +130,10 @@ public sealed class SqlApplicationLockLeaseProvider : ICdcLeaseProvider
                     CommandType = CommandType.StoredProcedure,
                     CommandTimeout = _commandTimeoutSeconds,
                 };
-                cmd.Parameters.AddWithValue("@Resource", _resource);
-                cmd.Parameters.AddWithValue("@LockMode", "Exclusive");
-                cmd.Parameters.AddWithValue("@LockOwner", "Session");
-                cmd.Parameters.AddWithValue("@LockTimeout", 0);
+                cmd.Parameters.Add("@Resource", SqlDbType.NVarChar, MaxResourceLength).Value = _resource;
+                cmd.Parameters.Add("@LockMode", SqlDbType.NVarChar, 32).Value = "Exclusive";
+                cmd.Parameters.Add("@LockOwner", SqlDbType.NVarChar, 32).Value = "Session";
+                cmd.Parameters.Add("@LockTimeout", SqlDbType.Int).Value = 0;
                 var returnValue = cmd.Parameters.Add("@Result", SqlDbType.Int);
                 returnValue.Direction = ParameterDirection.ReturnValue;
 
@@ -196,7 +201,7 @@ public sealed class SqlApplicationLockLeaseProvider : ICdcLeaseProvider
                 {
                     CommandTimeout = _commandTimeoutSeconds,
                 };
-                cmd.Parameters.AddWithValue("@resource", _resource);
+                cmd.Parameters.Add("@resource", SqlDbType.NVarChar, MaxResourceLength).Value = _resource;
 
                 var mode = await cmd.ExecuteScalarAsync(cancellationToken) as string;
                 if (string.Equals(mode, "Exclusive", StringComparison.OrdinalIgnoreCase))
@@ -316,8 +321,8 @@ public sealed class SqlApplicationLockLeaseProvider : ICdcLeaseProvider
                     CommandType = CommandType.StoredProcedure,
                     CommandTimeout = _commandTimeoutSeconds,
                 };
-                cmd.Parameters.AddWithValue("@Resource", _resource);
-                cmd.Parameters.AddWithValue("@LockOwner", "Session");
+                cmd.Parameters.Add("@Resource", SqlDbType.NVarChar, MaxResourceLength).Value = _resource;
+                cmd.Parameters.Add("@LockOwner", SqlDbType.NVarChar, 32).Value = "Session";
                 await cmd.ExecuteNonQueryAsync(cancellationToken);
             }
         }

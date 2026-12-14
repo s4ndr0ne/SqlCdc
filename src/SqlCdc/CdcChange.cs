@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Reflection;
 
 namespace SqlCdc;
 
@@ -45,7 +47,29 @@ public sealed record CdcChange
     internal ChangeDeliveryReceipt? Acknowledgement { get; init; }
 
     /// <summary>Stable per-change identifier, combining LSN and sequence value.</summary>
-    public string Key => $"{Convert.ToHexString(StartLsn)}-{Convert.ToHexString(SeqVal)}";
+    public string Key => FormatKey(StartLsn, SeqVal);
+
+    private static string FormatKey(byte[] startLsn, byte[] seqVal)
+    {
+        var length = (startLsn.Length * 2) + 1 + (seqVal.Length * 2);
+        return string.Create(length, (startLsn, seqVal), static (span, state) =>
+        {
+            const string Hex = "0123456789ABCDEF";
+            var pos = 0;
+            foreach (var b in state.startLsn)
+            {
+                span[pos++] = Hex[b >> 4];
+                span[pos++] = Hex[b & 0xF];
+            }
+
+            span[pos++] = '-';
+            foreach (var b in state.seqVal)
+            {
+                span[pos++] = Hex[b >> 4];
+                span[pos++] = Hex[b & 0xF];
+            }
+        });
+    }
 
     /// <summary>Fully qualified source table name, e.g. <c>[dbo].[Orders]</c>.</summary>
     public string TableName => $"[{SourceSchema}].[{SourceTable}]";
@@ -68,6 +92,17 @@ public sealed record CdcChange
     /// </summary>
     public T? GetBefore<T>() where T : class, new() => MapDictionary<T>(Before);
 
+    private static readonly ConcurrentDictionary<Type, PropertyMapping[]> PropertyCache = new();
+
+    private readonly record struct PropertyMapping(PropertyInfo Property, Type TargetType);
+
+    private static PropertyMapping[] GetPropertyMappings(Type type) =>
+        PropertyCache.GetOrAdd(type, static t =>
+            t.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(p => p.CanWrite && p.GetIndexParameters().Length == 0)
+                .Select(p => new PropertyMapping(p, Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType))
+                .ToArray());
+
     private static T? MapDictionary<T>(IReadOnlyDictionary<string, object?> dict) where T : class, new()
     {
         if (dict.Count == 0)
@@ -76,20 +111,16 @@ public sealed record CdcChange
         }
 
         var instance = new T();
-        var properties = typeof(T).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        foreach (var prop in properties)
+        var properties = GetPropertyMappings(typeof(T));
+        for (var i = 0; i < properties.Length; i++)
         {
-            if (!prop.CanWrite || prop.GetIndexParameters().Length > 0)
-            {
-                continue;
-            }
+            var (prop, targetType) = properties[i];
 
             if (!TryGetColumnValue(dict, prop.Name, out var rawValue) || rawValue is null or DBNull)
             {
                 continue;
             }
 
-            var targetType = Nullable.GetUnderlyingType(prop.PropertyType) ?? prop.PropertyType;
             try
             {
                 if (targetType.IsInstanceOfType(rawValue))

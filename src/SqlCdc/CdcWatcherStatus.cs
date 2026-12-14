@@ -56,4 +56,7 @@ public sealed record CdcWatcherStatus(
 
     /// <summary>How long this instance has been standing by, or <c>null</c> while it is the leader.</summary>
     public TimeSpan? TimeInStandby => StandbySince is null ? null : DateTimeOffset.UtcNow - StandbySince.Value;
+
+    /// <summary>When this instance last acquired leadership, or <c>null</c> while standing by.</summary>
+    internal DateTimeOffset? LeaderSince { get; init; }
 }

@@ -48,11 +48,12 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
     private readonly ICdcLeaseProvider _leaseProvider;
     private readonly bool _ownsLeaseProvider;
     private readonly ILogger _logger;
-    private Channel<CdcChange> _channel;
+    private volatile Channel<CdcChange> _channel;
     private volatile ConcurrentDictionary<string, TableRuntime> _tables = new();
     private readonly SemaphoreSlim _stateLock = new(1, 1);
     private CancellationTokenSource? _cts;
     private Task? _pollTask;
+    private long _runGeneration;
     private volatile bool _isLeader;
     private volatile bool _crashed;
     private bool _standbyLogged;
@@ -229,7 +230,17 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
 
     private void FinishFailedStart() => _lifecycle.CompleteStartFailure();
 
-    private void FinishPollLoop() => _lifecycle.CompleteRunLoop(Volatile.Read(ref _disposed) != 0);
+    private void FinishPollLoop(long expectedGeneration)
+    {
+        if (Volatile.Read(ref _runGeneration) != expectedGeneration)
+        {
+            return;
+        }
+
+        _lifecycle.CompleteRunLoop(Volatile.Read(ref _disposed) != 0);
+    }
+
+    private long _leaderSinceTicks;
 
     private void ResetRuntimeState()
     {
@@ -238,6 +249,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         _standbyLogged = false;
         Volatile.Write(ref _leaseFailures, 0);
         Volatile.Write(ref _leaseReleased, 0);
+        Volatile.Write(ref _leaderSinceTicks, 0);
         Volatile.Write(ref _standbySinceTicks, DateTimeOffset.UtcNow.UtcTicks);
     }
 
@@ -337,16 +349,19 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             // never observes the moment where the old tables were cleared before the new ones were
             // resolved (which would otherwise surface as a transiently empty health snapshot).
             var resolved = new ConcurrentDictionary<string, TableRuntime>();
-            foreach (var subscription in _options.Tables)
+            await using (var discoveryConn = await _connections.OpenConnectionAsync(cancellationToken))
             {
-                // Watermarks are not read here: they are loaded once the lease is held, because a
-                // standby instance must not act on a watermark the active one has since advanced.
-                var runtime = await ResolveTableAsync(subscription, cancellationToken);
-                if (!resolved.TryAdd(runtime.CaptureInstance, runtime))
+                foreach (var subscription in _options.Tables)
                 {
-                    throw new InvalidOperationException(
-                        $"Capture instance '{runtime.CaptureInstance}' is configured more than once. " +
-                        "Each capture instance can only be watched once.");
+                    // Watermarks are not read here: they are loaded once the lease is held, because a
+                    // standby instance must not act on a watermark the active one has since advanced.
+                    var runtime = await ResolveTableAsync(discoveryConn, subscription, cancellationToken);
+                    if (!resolved.TryAdd(runtime.CaptureInstance, runtime))
+                    {
+                        throw new InvalidOperationException(
+                            $"Capture instance '{runtime.CaptureInstance}' is configured more than once. " +
+                            "Each capture instance can only be watched once.");
+                    }
                 }
             }
 
@@ -361,10 +376,11 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             // The token passed to StartAsync bounds startup work (capture-instance discovery).
             // Once started, lifecycle is controlled by StopAsync; a caller's startup timeout must
             // not silently stop an otherwise healthy watcher later.
+            var runGeneration = Interlocked.Increment(ref _runGeneration);
             var cts = new CancellationTokenSource();
             var token = cts.Token;
             _cts = cts;
-            _pollTask = Task.Run(() => RunLoopAsync(token));
+            _pollTask = Task.Run(() => RunLoopCoreAsync(token, runGeneration));
             UpdateLifecycleState(WatcherLifecycleState.Running);
         }
         catch
@@ -400,6 +416,8 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
 
         Task? pollTask;
         CancellationTokenSource? cts;
+        Channel<CdcChange> channel;
+        long stoppedGeneration;
         try
         {
             await _stateLock.WaitAsync(cancellationToken);
@@ -412,6 +430,8 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         {
             cts = _cts;
             pollTask = _pollTask;
+            channel = _channel;
+            stoppedGeneration = Volatile.Read(ref _runGeneration);
             if (!BeginStopIfActive())
             {
                 return;
@@ -447,9 +467,12 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             }
         }
 
-        await FinishStopAsync(pollTask, cts, calledFromDispose, cancellationToken);
+        var stillSameGeneration = await FinishStopAsync(pollTask, cts, channel, stoppedGeneration, calledFromDispose);
 
-        await ReleaseLeaseAsync(cancellationToken);
+        if (stillSameGeneration)
+        {
+            await ReleaseLeaseAsync(cancellationToken);
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -471,11 +494,12 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         _stateLock.Dispose();
     }
 
-    private async Task FinishStopAsync(
+    private async Task<bool> FinishStopAsync(
         Task? pollTask,
         CancellationTokenSource? cts,
-        bool calledFromDispose,
-        CancellationToken cancellationToken)
+        Channel<CdcChange> channel,
+        long stoppedGeneration,
+        bool calledFromDispose)
     {
         try
         {
@@ -483,18 +507,26 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         }
         catch (ObjectDisposedException)
         {
-            return;
+            return false;
         }
 
         try
         {
-            ClearPollTaskIfMatches(pollTask);
-
             // Disposed only after the poll task has fully exited, so a running loop cannot trip over a
             // disposed CTS mid-flight.
             cts?.Dispose();
-            _channel.Writer.TryComplete();
+            channel.Writer.TryComplete();
+
+            // If StartAsync already started a newer generation after CompletePollLoopAsync returned
+            // the lifecycle to Idle, do not overwrite the new run's state or release its lease.
+            if (Volatile.Read(ref _runGeneration) != stoppedGeneration)
+            {
+                return false;
+            }
+
+            ClearPollTaskIfMatches(pollTask);
             FinishStop(calledFromDispose);
+            return true;
         }
         finally
         {
@@ -529,12 +561,17 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             .ToList();
 
         var standbySinceTicks = Volatile.Read(ref _standbySinceTicks);
-        return new CdcWatcherStatus(Name, IsRunning, IsLeader, _channel.Reader.Count, tables)
+        var leaderSinceTicks = Volatile.Read(ref _leaderSinceTicks);
+        var isLeader = IsLeader;
+        return new CdcWatcherStatus(Name, IsRunning, isLeader, _channel.Reader.Count, tables)
         {
             ConsecutiveLeaseFailures = Volatile.Read(ref _leaseFailures),
-            StandbySince = IsLeader || standbySinceTicks == 0
+            StandbySince = isLeader || standbySinceTicks == 0
                 ? null
                 : new DateTimeOffset(standbySinceTicks, TimeSpan.Zero),
+            LeaderSince = !isLeader || leaderSinceTicks == 0
+                ? null
+                : new DateTimeOffset(leaderSinceTicks, TimeSpan.Zero),
         };
     }
 
@@ -579,8 +616,11 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             SingleWriter = true,
         });
 
-    private async Task RunLoopAsync(CancellationToken ct)
+    private Task RunLoopAsync(CancellationToken ct) => RunLoopCoreAsync(ct, Volatile.Read(ref _runGeneration));
+
+    private async Task RunLoopCoreAsync(CancellationToken ct, long runGeneration)
     {
+        var channel = _channel;
         try
         {
             while (!ct.IsCancellationRequested)
@@ -673,7 +713,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         {
             // External cancellation must complete readers too; StopAsync remains responsible for
             // creating a fresh channel on a later StartAsync.
-            _channel.Writer.TryComplete();
+            channel.Writer.TryComplete();
 
             // Whatever ended the loop, this instance no longer polls: hand the lease back so a
             // standby can take over now rather than when this process exits. Without a token —
@@ -681,11 +721,11 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             // run. ReleaseLeaseAsync makes the call after StopAsync a no-op.
             await ReleaseLeaseAsync(CancellationToken.None);
 
-            await CompletePollLoopAsync();
+            await CompletePollLoopAsync(runGeneration);
         }
     }
 
-    private async Task CompletePollLoopAsync()
+    private async Task CompletePollLoopAsync(long runGeneration)
     {
         try
         {
@@ -700,7 +740,12 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         {
             // A completed loop cannot remain Running or Stopping. Keep the completed task until
             // StartAsync observes it, so a new loop never overlaps this final cleanup.
-            FinishPollLoop();
+            if (Volatile.Read(ref _runGeneration) != runGeneration)
+            {
+                return;
+            }
+
+            FinishPollLoop(runGeneration);
             _cts?.Dispose();
             _cts = null;
         }
@@ -772,6 +817,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
             _standbyLogged = false;
             Volatile.Write(ref _leaseFailures, 0);
             Volatile.Write(ref _standbySinceTicks, 0);
+            Volatile.Write(ref _leaderSinceTicks, DateTimeOffset.UtcNow.UtcTicks);
             _logger.LogInformation("Acquired the CDC lease; this instance is now the active watcher.");
             return true;
         }
@@ -846,6 +892,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
     {
         _isLeader = false;
         _standbyLogged = false;
+        Volatile.Write(ref _leaderSinceTicks, 0);
         Volatile.Write(ref _standbySinceTicks, DateTimeOffset.UtcNow.UtcTicks);
     }
 
@@ -1054,6 +1101,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         // Throttled: an idle table costs one small write every IdleWatermarkPersistInterval, not
         // one per poll.
         if (rangeExhausted
+            && (minLsn is null || LsnHelpers.Compare(maxLsn, minLsn) >= 0)
             && (table.Watermark is null || LsnHelpers.Compare(table.Watermark, maxLsn) < 0)
             && Environment.TickCount64 >= table.NextIdleWatermarkSaveTick)
         {
@@ -1158,7 +1206,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
                 await ReleaseConnectionWhileBlockedAsync(table, conn);
                 _logger.LogWarning(
                     "Capture instance {CaptureInstance}: still waiting after {Waited} for the current batch to be " +
-                    "acknowledged. The watermark cannot advance and polling is paused for this table. Is every " +
+                    "acknowledged. The watermark cannot advance and polling is paused. Is every " +
                     "change acknowledged with CdcChange.Acknowledge()?",
                     table.CaptureInstance, waited);
             }
@@ -1252,15 +1300,24 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         }
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
-        var ordinal = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var lsnOrdinal = reader.GetOrdinal("__$start_lsn");
+        var seqValOrdinal = reader.GetOrdinal("__$seqval");
+        var operationOrdinal = reader.GetOrdinal("__$operation");
+        var updateMaskOrdinal = reader.GetOrdinal("__$update_mask");
+
+        var dataColumns = new List<(string Name, int Ordinal)>(reader.FieldCount);
         for (var i = 0; i < reader.FieldCount; i++)
         {
-            ordinal[reader.GetName(i)] = i;
+            var name = reader.GetName(i);
+            if (!name.StartsWith("__$", StringComparison.Ordinal))
+            {
+                dataColumns.Add((name, i));
+            }
         }
 
         while (await reader.ReadAsync(ct))
         {
-            if (!builder.Add(ReadRow(reader, ordinal)))
+            if (!builder.Add(ReadRow(reader, lsnOrdinal, seqValOrdinal, operationOrdinal, updateMaskOrdinal, dataColumns)))
             {
                 break;
             }
@@ -1269,21 +1326,23 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         return builder.Build();
     }
 
-    private static RawRow ReadRow(SqlDataReader reader, Dictionary<string, int> ordinal)
+    private static RawRow ReadRow(
+        SqlDataReader reader,
+        int lsnOrdinal,
+        int seqValOrdinal,
+        int operationOrdinal,
+        int updateMaskOrdinal,
+        List<(string Name, int Ordinal)> dataColumns)
     {
-        var lsn = (byte[])reader.GetValue(ordinal["__$start_lsn"]);
-        var seqVal = (byte[])reader.GetValue(ordinal["__$seqval"]);
-        var operation = Convert.ToInt32(reader.GetValue(ordinal["__$operation"]));
-        var updateMask = (byte[])reader.GetValue(ordinal["__$update_mask"]);
+        var lsn = (byte[])reader.GetValue(lsnOrdinal);
+        var seqVal = (byte[])reader.GetValue(seqValOrdinal);
+        var operation = Convert.ToInt32(reader.GetValue(operationOrdinal));
+        var updateMask = (byte[])reader.GetValue(updateMaskOrdinal);
 
-        var values = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, index) in ordinal)
+        var values = new Dictionary<string, object?>(dataColumns.Count, StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < dataColumns.Count; i++)
         {
-            if (name.StartsWith("__$", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
+            var (name, index) = dataColumns[i];
             var value = reader.GetValue(index);
             values[name] = value is DBNull ? null : value;
         }
@@ -1291,10 +1350,11 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         return new RawRow(lsn, seqVal, operation, updateMask, values);
     }
 
-    private async Task<TableRuntime> ResolveTableAsync(CdcTableSubscription subscription, CancellationToken ct)
+    private async Task<TableRuntime> ResolveTableAsync(
+        SqlConnection conn,
+        CdcTableSubscription subscription,
+        CancellationToken ct)
     {
-        await using var conn = await _connections.OpenConnectionAsync(ct);
-
         var available = await GetCaptureInstancesAsync(conn, subscription, ct);
         var captureInstance = SelectCaptureInstance(subscription, available);
 
@@ -1343,8 +1403,8 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         var result = new List<string>();
         await using var cmd = new SqlCommand(sql, conn);
         cmd.CommandTimeout = CommandTimeoutSeconds;
-        cmd.Parameters.AddWithValue("@schema", subscription.Schema);
-        cmd.Parameters.AddWithValue("@table", subscription.Table);
+        cmd.Parameters.Add("@schema", SqlDbType.NVarChar, 128).Value = subscription.Schema;
+        cmd.Parameters.Add("@table", SqlDbType.NVarChar, 128).Value = subscription.Table;
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -1423,7 +1483,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         var result = new List<string>();
         await using var cmd = new SqlCommand(sql, conn);
         cmd.CommandTimeout = CommandTimeoutSeconds;
-        cmd.Parameters.AddWithValue("@ci", captureInstance);
+        cmd.Parameters.Add("@ci", SqlDbType.NVarChar, 128).Value = captureInstance;
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {
@@ -1443,7 +1503,7 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         await using var cmd = new SqlCommand(
             "SELECT sys.fn_cdc_get_max_lsn(), sys.fn_cdc_get_min_lsn(@ci);", conn);
         cmd.CommandTimeout = CommandTimeoutSeconds;
-        cmd.Parameters.AddWithValue("@ci", captureInstance);
+        cmd.Parameters.Add("@ci", SqlDbType.NVarChar, 128).Value = captureInstance;
 
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
@@ -1511,17 +1571,19 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
         }
 
         // One round-trip per chunk rather than per LSN. The chunk size stays well under the
-        // 1000-row limit of a table value constructor and the 2100-parameter limit.
+        // 1000-row limit of a table value constructor and the 2100-parameter limit. Pad to a
+        // small set of fixed bucket sizes so SQL Server caches at most 6 plans instead of 500.
         foreach (var chunk in distinct.Values.Chunk(LsnTimeMapChunkSize))
         {
-            var tuples = string.Join(",", Enumerable.Range(0, chunk.Length).Select(i => $"(@l{i})"));
+            var bucketSize = LsnBucketSize(chunk.Length);
+            var tuples = string.Join(",", Enumerable.Range(0, bucketSize).Select(i => $"(@l{i})"));
             await using var cmd = new SqlCommand(
                 $"SELECT v.lsn, sys.fn_cdc_map_lsn_to_time(v.lsn), SYSDATETIME() " +
                 $"FROM (VALUES {tuples}) AS v(lsn);", conn);
             cmd.CommandTimeout = CommandTimeoutSeconds;
-            for (var i = 0; i < chunk.Length; i++)
+            for (var i = 0; i < bucketSize; i++)
             {
-                cmd.Parameters.Add($"@l{i}", SqlDbType.Binary, 10).Value = chunk[i];
+                cmd.Parameters.Add($"@l{i}", SqlDbType.Binary, 10).Value = i < chunk.Length ? chunk[i] : chunk[0];
             }
 
             await using var reader = await cmd.ExecuteReaderAsync(ct);
@@ -1540,6 +1602,16 @@ public sealed class SqlCdcWatcher : IAsyncDisposable
 
         return (result, serverTime);
     }
+
+    internal static int LsnBucketSize(int count) => count switch
+    {
+        <= 1 => 1,
+        <= 4 => 4,
+        <= 16 => 16,
+        <= 64 => 64,
+        <= 256 => 256,
+        _ => LsnTimeMapChunkSize,
+    };
 
     private sealed class TableRuntime
     {

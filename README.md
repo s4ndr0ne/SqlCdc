@@ -3,6 +3,8 @@
 [![CI](https://github.com/s4ndr0ne/SqlCdc/actions/workflows/dotnet.yml/badge.svg)](https://github.com/s4ndr0ne/SqlCdc/actions/workflows/dotnet.yml)
 [![NuGet](https://img.shields.io/nuget/v/s4ndr0ne.SqlCdc.svg)](https://www.nuget.org/packages/s4ndr0ne.SqlCdc)
 [![Downloads](https://img.shields.io/nuget/dt/s4ndr0ne.SqlCdc.svg)](https://www.nuget.org/packages/s4ndr0ne.SqlCdc)
+[![.NET 8.0](https://img.shields.io/badge/.NET-8.0-512BD4.svg)](https://dotnet.microsoft.com/download/dotnet/8.0)
+[![.NET 10.0](https://img.shields.io/badge/.NET-10.0-512BD4.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License](https://img.shields.io/github/license/s4ndr0ne/SqlCdc.svg)](LICENSE)
 
 Real-time Change Data Capture (CDC) for **SQL Server**, built on top of native CDC.
@@ -26,6 +28,8 @@ events (insert/update/delete with *before*/*after* images) and delivers them ove
   inspection instead of vanishing into a log line.
 - **Configurable from `IConfiguration`**, with Entra ID / Managed Identity and a connection
   factory for anything the connection string cannot express.
+- **Multiple watchers in the same DI container** via .NET 8+ Keyed Services (`AddKeyedSqlCdc`), with
+  isolated leases, handlers, dead-letter sinks, and health checks.
 - Fluent API (`SqlCdcWatcherBuilder`).
 
 ## Prerequisites
@@ -121,6 +125,34 @@ Each handler is **scoped** and resolved in a dedicated scope per event (or batch
 When no handlers are registered the watcher is still started by the host, and restarted if its
 polling loop crashes. Inject `SqlCdcWatcher` and consume `Changes` directly; after a restart
 enumerate `Changes` again, since each run delivers on a fresh channel.
+
+### Multiple watchers in DI (Keyed Services)
+
+When a single application watches multiple databases or independent table groups, register each
+watcher under a distinct key with `AddKeyedSqlCdc`. Each keyed watcher gets its own hosted service,
+its `Name` (and default lease `SqlCdc:{name}`) defaults to the key, and handlers, dead-letter sinks,
+and health checks are scoped per watcher:
+
+```csharp
+builder.Services
+    .AddKeyedSqlCdc("orders", cdc => cdc
+        .UseConnectionString(ordersConnectionString)
+        .WatchTable("dbo", "Orders"))
+    .AddKeyedCdcChangeHandler<OrdersHandler>("orders")
+    .AddKeyedCdcDeadLetterSink("orders", new SqlCdcDeadLetterSink(ordersConnectionString))
+
+    .AddKeyedSqlCdc("inventory", builder.Configuration.GetSection("InventoryCdc"))
+    .AddKeyedCdcBatchChangeHandler<InventoryBatchHandler>("inventory")
+    .AddKeyedCdcDeadLetterSink("inventory", new SqlCdcDeadLetterSink(inventoryConnectionString));
+
+builder.Services.AddHealthChecks()
+    .AddKeyedSqlCdc("orders")                          // registered as "sqlcdc:orders"
+    .AddKeyedSqlCdc("inventory", name: "cdc-stock");
+```
+
+Keyed `ICdcStateStore`, `ICdcLeaseProvider`, `ICdcConnectionFactory`, and `ICdcDeadLetterSink`
+registrations take precedence over shared (non-keyed) ones. Resolve a specific watcher directly with
+`[FromKeyedServices("orders")] SqlCdcWatcher` or `sp.GetRequiredKeyedService<SqlCdcWatcher>("orders")`.
 
 ### Configuration
 

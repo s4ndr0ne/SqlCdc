@@ -49,6 +49,9 @@ public sealed class SqlCdcWatcherBuilder
 
     public SqlCdcWatcherBuilder WatchTable(string schema, string table, string? captureInstance = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+        ArgumentException.ThrowIfNullOrWhiteSpace(table);
+
         _tables.Add(new CdcTableSubscription(schema, table, captureInstance));
         return this;
     }
@@ -59,14 +62,21 @@ public sealed class SqlCdcWatcherBuilder
         string? captureInstance,
         IReadOnlyList<string>? columns)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+        ArgumentException.ThrowIfNullOrWhiteSpace(table);
+
         _tables.Add(new CdcTableSubscription(schema, table, captureInstance, columns));
         return this;
     }
 
     public SqlCdcWatcherBuilder WatchTables(params (string Schema, string Table)[] tables)
     {
+        ArgumentNullException.ThrowIfNull(tables);
+
         foreach (var (schema, table) in tables)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+            ArgumentException.ThrowIfNullOrWhiteSpace(table);
             _tables.Add(new CdcTableSubscription(schema, table));
         }
 

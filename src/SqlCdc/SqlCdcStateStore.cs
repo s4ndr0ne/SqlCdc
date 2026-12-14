@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.Data.SqlClient;
 
 namespace SqlCdc;
@@ -89,7 +90,7 @@ public sealed class SqlCdcStateStore : ICdcStateStore
                 string sql =
                     $"SELECT LastLsn FROM {TableName} WHERE CaptureInstance = @ci;";
                 await using var cmd = new SqlCommand(sql, conn) { CommandTimeout = _commandTimeoutSeconds };
-                cmd.Parameters.AddWithValue("@ci", captureInstance);
+                cmd.Parameters.Add("@ci", SqlDbType.NVarChar, 128).Value = captureInstance;
                 var result = await cmd.ExecuteScalarAsync(cancellationToken);
                 return result is byte[] lsn ? lsn : null;
             }
@@ -155,9 +156,9 @@ public sealed class SqlCdcStateStore : ICdcStateStore
                 // XACT_ABORT is session state and this may be the polling loop's shared connection,
                 // so the batch restores it. An error aborts the batch before the restore, but it
                 // also fails the poll and the connection is disposed with it.
-                 await using var cmd = new SqlCommand(sql, connection) { CommandTimeout = _commandTimeoutSeconds };
-                cmd.Parameters.AddWithValue("@ci", captureInstance);
-                cmd.Parameters.Add("@lsn", System.Data.SqlDbType.Binary, 10).Value = lsn;
+                await using var cmd = new SqlCommand(sql, connection) { CommandTimeout = _commandTimeoutSeconds };
+                cmd.Parameters.Add("@ci", SqlDbType.NVarChar, 128).Value = captureInstance;
+                cmd.Parameters.Add("@lsn", SqlDbType.Binary, 10).Value = lsn;
                 await cmd.ExecuteNonQueryAsync(cancellationToken);
                 return;
             }
@@ -206,7 +207,7 @@ public sealed class SqlCdcStateStore : ICdcStateStore
                 {
                     CommandTimeout = _commandTimeoutSeconds,
                 };
-                check.Parameters.AddWithValue("@tableName", TableName);
+                check.Parameters.Add("@tableName", SqlDbType.NVarChar, 261).Value = TableName;
 
                 if ((int)(await check.ExecuteScalarAsync(cancellationToken))! == 0)
                 {
@@ -215,7 +216,7 @@ public sealed class SqlCdcStateStore : ICdcStateStore
                         "to create it. Provision it with scripts/create-state-tables.sql, or allow creation.");
                 }
 
-                _tableEnsured = true;
+                Volatile.Write(ref _tableEnsured, true);
                 return;
             }
 
@@ -230,7 +231,7 @@ public sealed class SqlCdcStateStore : ICdcStateStore
                      );
                  """;
             await using var cmd = new SqlCommand(sql, connection) { CommandTimeout = _commandTimeoutSeconds };
-            cmd.Parameters.AddWithValue("@tableName", TableName);
+            cmd.Parameters.Add("@tableName", SqlDbType.NVarChar, 261).Value = TableName;
             try
             {
                 await cmd.ExecuteNonQueryAsync(cancellationToken);
@@ -241,7 +242,7 @@ public sealed class SqlCdcStateStore : ICdcStateStore
                 // The table exists, which is all this method has to ensure.
             }
 
-            _tableEnsured = true;
+            Volatile.Write(ref _tableEnsured, true);
         }
         finally
         {

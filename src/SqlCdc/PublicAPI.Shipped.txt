@@ -1,0 +1,386 @@
+#nullable enable
+const Microsoft.Extensions.DependencyInjection.SqlCdcHealthCheckExtensions.DefaultName = "sqlcdc" -> string!
+const SqlCdc.SqlApplicationLockLeaseProvider.DefaultLeaseName = "SqlCdc" -> string!
+const SqlCdc.SqlCdcDiagnostics.ActivitySourceName = "SqlCdc" -> string!
+const SqlCdc.SqlCdcDiagnostics.BatchRowsMetric = "sqlcdc.batch.rows" -> string!
+const SqlCdc.SqlCdcDiagnostics.ChangeLagMetric = "sqlcdc.change.lag" -> string!
+const SqlCdc.SqlCdcDiagnostics.ChangesEmittedMetric = "sqlcdc.changes.emitted" -> string!
+const SqlCdc.SqlCdcDiagnostics.ChannelLengthMetric = "sqlcdc.channel.length" -> string!
+const SqlCdc.SqlCdcDiagnostics.DeadLettersMetric = "sqlcdc.dead_letters" -> string!
+const SqlCdc.SqlCdcDiagnostics.HandlerDurationMetric = "sqlcdc.handler.duration" -> string!
+const SqlCdc.SqlCdcDiagnostics.HandlerFailuresMetric = "sqlcdc.handler.failures" -> string!
+const SqlCdc.SqlCdcDiagnostics.LeaderMetric = "sqlcdc.leader" -> string!
+const SqlCdc.SqlCdcDiagnostics.LeaseFailuresMetric = "sqlcdc.lease.failures" -> string!
+const SqlCdc.SqlCdcDiagnostics.MeterName = "SqlCdc" -> string!
+const SqlCdc.SqlCdcDiagnostics.PollDurationMetric = "sqlcdc.poll.duration" -> string!
+const SqlCdc.SqlCdcDiagnostics.PollFailuresMetric = "sqlcdc.poll.failures" -> string!
+const SqlCdc.SqlCdcDiagnostics.SkippedRowsMetric = "sqlcdc.skipped.rows" -> string!
+Microsoft.Extensions.DependencyInjection.SqlCdcHealthCheckExtensions
+Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions
+override SqlCdc.CdcChange.Equals(object? obj) -> bool
+override SqlCdc.CdcChange.GetHashCode() -> int
+override SqlCdc.CdcChange.ToString() -> string!
+override SqlCdc.CdcDeadLetter.Equals(object? obj) -> bool
+override SqlCdc.CdcDeadLetter.GetHashCode() -> int
+override SqlCdc.CdcDeadLetter.ToString() -> string!
+override SqlCdc.CdcDeadLetterRecord.Equals(object? obj) -> bool
+override SqlCdc.CdcDeadLetterRecord.GetHashCode() -> int
+override SqlCdc.CdcDeadLetterRecord.ToString() -> string!
+override SqlCdc.CdcTableStatus.Equals(object? obj) -> bool
+override SqlCdc.CdcTableStatus.GetHashCode() -> int
+override SqlCdc.CdcTableStatus.ToString() -> string!
+override SqlCdc.CdcTableSubscription.Equals(object? obj) -> bool
+override SqlCdc.CdcTableSubscription.GetHashCode() -> int
+override SqlCdc.CdcTableSubscription.ToString() -> string!
+override SqlCdc.CdcWatcherStatus.Equals(object? obj) -> bool
+override SqlCdc.CdcWatcherStatus.GetHashCode() -> int
+override SqlCdc.CdcWatcherStatus.ToString() -> string!
+SqlCdc.CdcChange
+SqlCdc.CdcChange.<Clone>$() -> SqlCdc.CdcChange!
+SqlCdc.CdcChange.Acknowledge() -> void
+SqlCdc.CdcChange.After.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+SqlCdc.CdcChange.After.init -> void
+SqlCdc.CdcChange.Before.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+SqlCdc.CdcChange.Before.init -> void
+SqlCdc.CdcChange.CaptureInstance.get -> string!
+SqlCdc.CdcChange.CaptureInstance.init -> void
+SqlCdc.CdcChange.CdcChange() -> void
+SqlCdc.CdcChange.CommitTime.get -> System.DateTime
+SqlCdc.CdcChange.CommitTime.init -> void
+SqlCdc.CdcChange.Equals(SqlCdc.CdcChange? other) -> bool
+SqlCdc.CdcChange.GetAfter<T>() -> T?
+SqlCdc.CdcChange.GetBefore<T>() -> T?
+SqlCdc.CdcChange.Key.get -> string!
+SqlCdc.CdcChange.Operation.get -> SqlCdc.CdcOperationType
+SqlCdc.CdcChange.Operation.init -> void
+SqlCdc.CdcChange.SeqVal.get -> byte[]!
+SqlCdc.CdcChange.SeqVal.init -> void
+SqlCdc.CdcChange.SourceSchema.get -> string!
+SqlCdc.CdcChange.SourceSchema.init -> void
+SqlCdc.CdcChange.SourceTable.get -> string!
+SqlCdc.CdcChange.SourceTable.init -> void
+SqlCdc.CdcChange.StartLsn.get -> byte[]!
+SqlCdc.CdcChange.StartLsn.init -> void
+SqlCdc.CdcChange.TableName.get -> string!
+SqlCdc.CdcChange.TraceContext.get -> System.Diagnostics.ActivityContext?
+SqlCdc.CdcChange.TraceContext.init -> void
+SqlCdc.CdcChange.UpdateMask.get -> System.Collections.Generic.IReadOnlyDictionary<string!, bool>!
+SqlCdc.CdcChange.UpdateMask.init -> void
+SqlCdc.CdcCheckpointMode
+SqlCdc.CdcCheckpointMode.OnAcknowledgement = 1 -> SqlCdc.CdcCheckpointMode
+SqlCdc.CdcCheckpointMode.OnEmit = 0 -> SqlCdc.CdcCheckpointMode
+SqlCdc.CdcDeadLetter
+SqlCdc.CdcDeadLetter.<Clone>$() -> SqlCdc.CdcDeadLetter!
+SqlCdc.CdcDeadLetter.Attempts.get -> int
+SqlCdc.CdcDeadLetter.Attempts.init -> void
+SqlCdc.CdcDeadLetter.CdcDeadLetter(SqlCdc.CdcChange! Change, string! HandlerName, int Attempts, System.Exception! Error, System.DateTimeOffset FailedAt) -> void
+SqlCdc.CdcDeadLetter.Change.get -> SqlCdc.CdcChange!
+SqlCdc.CdcDeadLetter.Change.init -> void
+SqlCdc.CdcDeadLetter.Deconstruct(out SqlCdc.CdcChange! Change, out string! HandlerName, out int Attempts, out System.Exception! Error, out System.DateTimeOffset FailedAt) -> void
+SqlCdc.CdcDeadLetter.Equals(SqlCdc.CdcDeadLetter? other) -> bool
+SqlCdc.CdcDeadLetter.Error.get -> System.Exception!
+SqlCdc.CdcDeadLetter.Error.init -> void
+SqlCdc.CdcDeadLetter.FailedAt.get -> System.DateTimeOffset
+SqlCdc.CdcDeadLetter.FailedAt.init -> void
+SqlCdc.CdcDeadLetter.HandlerName.get -> string!
+SqlCdc.CdcDeadLetter.HandlerName.init -> void
+SqlCdc.CdcDeadLetterRecord
+SqlCdc.CdcDeadLetterRecord.<Clone>$() -> SqlCdc.CdcDeadLetterRecord!
+SqlCdc.CdcDeadLetterRecord.Attempts.get -> int
+SqlCdc.CdcDeadLetterRecord.Attempts.init -> void
+SqlCdc.CdcDeadLetterRecord.CaptureInstance.get -> string!
+SqlCdc.CdcDeadLetterRecord.CaptureInstance.init -> void
+SqlCdc.CdcDeadLetterRecord.CdcDeadLetterRecord(long Id, string! CaptureInstance, string! SourceSchema, string! SourceTable, string! Operation, string! ChangeKey, System.DateTime? CommitTime, string? Payload, string! HandlerName, int Attempts, string? Error, System.DateTime FailedAt) -> void
+SqlCdc.CdcDeadLetterRecord.ChangeKey.get -> string!
+SqlCdc.CdcDeadLetterRecord.ChangeKey.init -> void
+SqlCdc.CdcDeadLetterRecord.CommitTime.get -> System.DateTime?
+SqlCdc.CdcDeadLetterRecord.CommitTime.init -> void
+SqlCdc.CdcDeadLetterRecord.Deconstruct(out long Id, out string! CaptureInstance, out string! SourceSchema, out string! SourceTable, out string! Operation, out string! ChangeKey, out System.DateTime? CommitTime, out string? Payload, out string! HandlerName, out int Attempts, out string? Error, out System.DateTime FailedAt) -> void
+SqlCdc.CdcDeadLetterRecord.Equals(SqlCdc.CdcDeadLetterRecord? other) -> bool
+SqlCdc.CdcDeadLetterRecord.Error.get -> string?
+SqlCdc.CdcDeadLetterRecord.Error.init -> void
+SqlCdc.CdcDeadLetterRecord.FailedAt.get -> System.DateTime
+SqlCdc.CdcDeadLetterRecord.FailedAt.init -> void
+SqlCdc.CdcDeadLetterRecord.HandlerName.get -> string!
+SqlCdc.CdcDeadLetterRecord.HandlerName.init -> void
+SqlCdc.CdcDeadLetterRecord.Id.get -> long
+SqlCdc.CdcDeadLetterRecord.Id.init -> void
+SqlCdc.CdcDeadLetterRecord.Operation.get -> string!
+SqlCdc.CdcDeadLetterRecord.Operation.init -> void
+SqlCdc.CdcDeadLetterRecord.Payload.get -> string?
+SqlCdc.CdcDeadLetterRecord.Payload.init -> void
+SqlCdc.CdcDeadLetterRecord.SourceSchema.get -> string!
+SqlCdc.CdcDeadLetterRecord.SourceSchema.init -> void
+SqlCdc.CdcDeadLetterRecord.SourceTable.get -> string!
+SqlCdc.CdcDeadLetterRecord.SourceTable.init -> void
+SqlCdc.CdcOperationType
+SqlCdc.CdcOperationType.Delete = 1 -> SqlCdc.CdcOperationType
+SqlCdc.CdcOperationType.Insert = 2 -> SqlCdc.CdcOperationType
+SqlCdc.CdcOperationType.Update = 4 -> SqlCdc.CdcOperationType
+SqlCdc.CdcStartMode
+SqlCdc.CdcStartMode.FromBeginning = 1 -> SqlCdc.CdcStartMode
+SqlCdc.CdcStartMode.FromNow = 0 -> SqlCdc.CdcStartMode
+SqlCdc.CdcTableAttribute
+SqlCdc.CdcTableAttribute.CdcTableAttribute(string! schema, string! table) -> void
+SqlCdc.CdcTableAttribute.CdcTableAttribute(string! table) -> void
+SqlCdc.CdcTableAttribute.Schema.get -> string?
+SqlCdc.CdcTableAttribute.Table.get -> string!
+SqlCdc.CdcTableConfiguration
+SqlCdc.CdcTableConfiguration.CaptureInstance.get -> string?
+SqlCdc.CdcTableConfiguration.CaptureInstance.set -> void
+SqlCdc.CdcTableConfiguration.CdcTableConfiguration() -> void
+SqlCdc.CdcTableConfiguration.Columns.get -> System.Collections.Generic.IList<string!>?
+SqlCdc.CdcTableConfiguration.Columns.set -> void
+SqlCdc.CdcTableConfiguration.Schema.get -> string!
+SqlCdc.CdcTableConfiguration.Schema.set -> void
+SqlCdc.CdcTableConfiguration.Table.get -> string?
+SqlCdc.CdcTableConfiguration.Table.set -> void
+SqlCdc.CdcTableStatus
+SqlCdc.CdcTableStatus.<Clone>$() -> SqlCdc.CdcTableStatus!
+SqlCdc.CdcTableStatus.CaptureInstance.get -> string!
+SqlCdc.CdcTableStatus.CaptureInstance.init -> void
+SqlCdc.CdcTableStatus.CdcTableStatus(string! CaptureInstance, string! SourceSchema, string! SourceTable, int ConsecutiveFailures, System.DateTimeOffset? LastSuccessfulPoll, System.DateTime? LastEmittedCommitTime, long ChangesEmitted) -> void
+SqlCdc.CdcTableStatus.ChangesEmitted.get -> long
+SqlCdc.CdcTableStatus.ChangesEmitted.init -> void
+SqlCdc.CdcTableStatus.ConsecutiveFailures.get -> int
+SqlCdc.CdcTableStatus.ConsecutiveFailures.init -> void
+SqlCdc.CdcTableStatus.Deconstruct(out string! CaptureInstance, out string! SourceSchema, out string! SourceTable, out int ConsecutiveFailures, out System.DateTimeOffset? LastSuccessfulPoll, out System.DateTime? LastEmittedCommitTime, out long ChangesEmitted) -> void
+SqlCdc.CdcTableStatus.Equals(SqlCdc.CdcTableStatus? other) -> bool
+SqlCdc.CdcTableStatus.LastEmittedCommitTime.get -> System.DateTime?
+SqlCdc.CdcTableStatus.LastEmittedCommitTime.init -> void
+SqlCdc.CdcTableStatus.LastSuccessfulPoll.get -> System.DateTimeOffset?
+SqlCdc.CdcTableStatus.LastSuccessfulPoll.init -> void
+SqlCdc.CdcTableStatus.SourceSchema.get -> string!
+SqlCdc.CdcTableStatus.SourceSchema.init -> void
+SqlCdc.CdcTableStatus.SourceTable.get -> string!
+SqlCdc.CdcTableStatus.SourceTable.init -> void
+SqlCdc.CdcTableStatus.TimeSinceLastSuccessfulPoll.get -> System.TimeSpan?
+SqlCdc.CdcTableSubscription
+SqlCdc.CdcTableSubscription.<Clone>$() -> SqlCdc.CdcTableSubscription!
+SqlCdc.CdcTableSubscription.CaptureInstance.get -> string?
+SqlCdc.CdcTableSubscription.CaptureInstance.init -> void
+SqlCdc.CdcTableSubscription.CdcTableSubscription(string! Schema, string! Table, string? CaptureInstance = null) -> void
+SqlCdc.CdcTableSubscription.CdcTableSubscription(string! Schema, string! Table, string? CaptureInstance, System.Collections.Generic.IReadOnlyList<string!>? Columns) -> void
+SqlCdc.CdcTableSubscription.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+SqlCdc.CdcTableSubscription.Columns.init -> void
+SqlCdc.CdcTableSubscription.Deconstruct(out string! Schema, out string! Table, out string? CaptureInstance) -> void
+SqlCdc.CdcTableSubscription.Equals(SqlCdc.CdcTableSubscription? other) -> bool
+SqlCdc.CdcTableSubscription.Schema.get -> string!
+SqlCdc.CdcTableSubscription.Schema.init -> void
+SqlCdc.CdcTableSubscription.Table.get -> string!
+SqlCdc.CdcTableSubscription.Table.init -> void
+SqlCdc.CdcWatcherOptions
+SqlCdc.CdcWatcherOptions.BatchSize.get -> int
+SqlCdc.CdcWatcherOptions.BatchSize.set -> void
+SqlCdc.CdcWatcherOptions.CdcWatcherOptions() -> void
+SqlCdc.CdcWatcherOptions.ChannelCapacity.get -> int
+SqlCdc.CdcWatcherOptions.ChannelCapacity.set -> void
+SqlCdc.CdcWatcherOptions.CheckpointMode.get -> SqlCdc.CdcCheckpointMode
+SqlCdc.CdcWatcherOptions.CheckpointMode.set -> void
+SqlCdc.CdcWatcherOptions.CommandTimeout.get -> System.TimeSpan
+SqlCdc.CdcWatcherOptions.CommandTimeout.set -> void
+SqlCdc.CdcWatcherOptions.ConnectionString.get -> string?
+SqlCdc.CdcWatcherOptions.ConnectionString.set -> void
+SqlCdc.CdcWatcherOptions.HandlerRetryDelay.get -> System.TimeSpan
+SqlCdc.CdcWatcherOptions.HandlerRetryDelay.set -> void
+SqlCdc.CdcWatcherOptions.LeaseKeepaliveInterval.get -> System.TimeSpan
+SqlCdc.CdcWatcherOptions.LeaseKeepaliveInterval.set -> void
+SqlCdc.CdcWatcherOptions.LeaseRetryDelay.get -> System.TimeSpan
+SqlCdc.CdcWatcherOptions.LeaseRetryDelay.set -> void
+SqlCdc.CdcWatcherOptions.MaxBatchesPerTablePerPoll.get -> int?
+SqlCdc.CdcWatcherOptions.MaxBatchesPerTablePerPoll.set -> void
+SqlCdc.CdcWatcherOptions.MaxHandlerAttempts.get -> int
+SqlCdc.CdcWatcherOptions.MaxHandlerAttempts.set -> void
+SqlCdc.CdcWatcherOptions.Name.get -> string!
+SqlCdc.CdcWatcherOptions.Name.set -> void
+SqlCdc.CdcWatcherOptions.PollInterval.get -> System.TimeSpan
+SqlCdc.CdcWatcherOptions.PollInterval.set -> void
+SqlCdc.CdcWatcherOptions.RetryDelay.get -> System.TimeSpan
+SqlCdc.CdcWatcherOptions.RetryDelay.set -> void
+SqlCdc.CdcWatcherOptions.StartMode.get -> SqlCdc.CdcStartMode
+SqlCdc.CdcWatcherOptions.StartMode.set -> void
+SqlCdc.CdcWatcherOptions.Tables.get -> System.Collections.Generic.IReadOnlyList<SqlCdc.CdcTableSubscription!>!
+SqlCdc.CdcWatcherOptions.Tables.set -> void
+SqlCdc.CdcWatcherStatus
+SqlCdc.CdcWatcherStatus.<Clone>$() -> SqlCdc.CdcWatcherStatus!
+SqlCdc.CdcWatcherStatus.CdcWatcherStatus(string! Name, bool IsRunning, bool IsLeader, int ChannelLength, System.Collections.Generic.IReadOnlyList<SqlCdc.CdcTableStatus!>! Tables) -> void
+SqlCdc.CdcWatcherStatus.ChannelLength.get -> int
+SqlCdc.CdcWatcherStatus.ChannelLength.init -> void
+SqlCdc.CdcWatcherStatus.ConsecutiveLeaseFailures.get -> int
+SqlCdc.CdcWatcherStatus.ConsecutiveLeaseFailures.init -> void
+SqlCdc.CdcWatcherStatus.Deconstruct(out string! Name, out bool IsRunning, out bool IsLeader, out int ChannelLength, out System.Collections.Generic.IReadOnlyList<SqlCdc.CdcTableStatus!>! Tables) -> void
+SqlCdc.CdcWatcherStatus.Equals(SqlCdc.CdcWatcherStatus? other) -> bool
+SqlCdc.CdcWatcherStatus.IsLeader.get -> bool
+SqlCdc.CdcWatcherStatus.IsLeader.init -> void
+SqlCdc.CdcWatcherStatus.IsRunning.get -> bool
+SqlCdc.CdcWatcherStatus.IsRunning.init -> void
+SqlCdc.CdcWatcherStatus.MaxConsecutiveFailures.get -> int
+SqlCdc.CdcWatcherStatus.Name.get -> string!
+SqlCdc.CdcWatcherStatus.Name.init -> void
+SqlCdc.CdcWatcherStatus.StandbySince.get -> System.DateTimeOffset?
+SqlCdc.CdcWatcherStatus.StandbySince.init -> void
+SqlCdc.CdcWatcherStatus.Tables.get -> System.Collections.Generic.IReadOnlyList<SqlCdc.CdcTableStatus!>!
+SqlCdc.CdcWatcherStatus.Tables.init -> void
+SqlCdc.CdcWatcherStatus.TimeInStandby.get -> System.TimeSpan?
+SqlCdc.ICdcBatchChangeHandler
+SqlCdc.ICdcBatchChangeHandler.HandleBatchAsync(System.Collections.Generic.IReadOnlyList<SqlCdc.CdcChange!>! changes, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.ICdcChangeHandler
+SqlCdc.ICdcChangeHandler.HandleAsync(SqlCdc.CdcChange! change, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.ICdcConnectionFactory
+SqlCdc.ICdcConnectionFactory.OpenConnectionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Data.SqlClient.SqlConnection!>!
+SqlCdc.ICdcDeadLetterSink
+SqlCdc.ICdcDeadLetterSink.WriteAsync(SqlCdc.CdcDeadLetter! deadLetter, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.ICdcLeaseProvider
+SqlCdc.ICdcLeaseProvider.IsHeldAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+SqlCdc.ICdcLeaseProvider.ReleaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.ICdcLeaseProvider.TryAcquireAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+SqlCdc.ICdcStateStore
+SqlCdc.ICdcStateStore.GetLastLsnAsync(string! captureInstance, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+SqlCdc.ICdcStateStore.SaveLastLsnAsync(string! captureInstance, byte[]! lsn, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.ICdcTableChangeHandler
+SqlCdc.ICdcTableChangeHandler.SourceSchema.get -> string?
+SqlCdc.ICdcTableChangeHandler.SourceTable.get -> string!
+SqlCdc.InMemoryCdcStateStore
+SqlCdc.InMemoryCdcStateStore.GetLastLsnAsync(string! captureInstance, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+SqlCdc.InMemoryCdcStateStore.InMemoryCdcStateStore() -> void
+SqlCdc.InMemoryCdcStateStore.SaveLastLsnAsync(string! captureInstance, byte[]! lsn, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.SqlApplicationLockLeaseProvider
+SqlCdc.SqlApplicationLockLeaseProvider.DisposeAsync() -> System.Threading.Tasks.ValueTask
+SqlCdc.SqlApplicationLockLeaseProvider.IsHeldAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+SqlCdc.SqlApplicationLockLeaseProvider.ReleaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.SqlApplicationLockLeaseProvider.ResourceName.get -> string!
+SqlCdc.SqlApplicationLockLeaseProvider.SqlApplicationLockLeaseProvider(SqlCdc.ICdcConnectionFactory! connections, string! leaseName = "SqlCdc", Microsoft.Extensions.Logging.ILogger? logger = null) -> void
+SqlCdc.SqlApplicationLockLeaseProvider.SqlApplicationLockLeaseProvider(string! connectionString, string! leaseName = "SqlCdc", Microsoft.Extensions.Logging.ILogger? logger = null) -> void
+SqlCdc.SqlApplicationLockLeaseProvider.TryAcquireAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+SqlCdc.SqlCdcConfiguration
+SqlCdc.SqlCdcConfiguration.ApplyTo(SqlCdc.SqlCdcWatcherBuilder! builder) -> void
+SqlCdc.SqlCdcConfiguration.BatchSize.get -> int?
+SqlCdc.SqlCdcConfiguration.BatchSize.set -> void
+SqlCdc.SqlCdcConfiguration.ChannelCapacity.get -> int?
+SqlCdc.SqlCdcConfiguration.ChannelCapacity.set -> void
+SqlCdc.SqlCdcConfiguration.CheckpointMode.get -> SqlCdc.CdcCheckpointMode?
+SqlCdc.SqlCdcConfiguration.CheckpointMode.set -> void
+SqlCdc.SqlCdcConfiguration.CommandTimeout.get -> System.TimeSpan?
+SqlCdc.SqlCdcConfiguration.CommandTimeout.set -> void
+SqlCdc.SqlCdcConfiguration.ConnectionString.get -> string?
+SqlCdc.SqlCdcConfiguration.ConnectionString.set -> void
+SqlCdc.SqlCdcConfiguration.HandlerRetryDelay.get -> System.TimeSpan?
+SqlCdc.SqlCdcConfiguration.HandlerRetryDelay.set -> void
+SqlCdc.SqlCdcConfiguration.LeaseKeepaliveInterval.get -> System.TimeSpan?
+SqlCdc.SqlCdcConfiguration.LeaseKeepaliveInterval.set -> void
+SqlCdc.SqlCdcConfiguration.LeaseName.get -> string?
+SqlCdc.SqlCdcConfiguration.LeaseName.set -> void
+SqlCdc.SqlCdcConfiguration.LeaseRetryDelay.get -> System.TimeSpan?
+SqlCdc.SqlCdcConfiguration.LeaseRetryDelay.set -> void
+SqlCdc.SqlCdcConfiguration.MaxBatchesPerTablePerPoll.get -> int?
+SqlCdc.SqlCdcConfiguration.MaxBatchesPerTablePerPoll.set -> void
+SqlCdc.SqlCdcConfiguration.MaxHandlerAttempts.get -> int?
+SqlCdc.SqlCdcConfiguration.MaxHandlerAttempts.set -> void
+SqlCdc.SqlCdcConfiguration.Name.get -> string?
+SqlCdc.SqlCdcConfiguration.Name.set -> void
+SqlCdc.SqlCdcConfiguration.PollInterval.get -> System.TimeSpan?
+SqlCdc.SqlCdcConfiguration.PollInterval.set -> void
+SqlCdc.SqlCdcConfiguration.RetryDelay.get -> System.TimeSpan?
+SqlCdc.SqlCdcConfiguration.RetryDelay.set -> void
+SqlCdc.SqlCdcConfiguration.SingleActiveInstance.get -> bool?
+SqlCdc.SqlCdcConfiguration.SingleActiveInstance.set -> void
+SqlCdc.SqlCdcConfiguration.SqlCdcConfiguration() -> void
+SqlCdc.SqlCdcConfiguration.StartMode.get -> SqlCdc.CdcStartMode?
+SqlCdc.SqlCdcConfiguration.StartMode.set -> void
+SqlCdc.SqlCdcConfiguration.Tables.get -> System.Collections.Generic.IList<SqlCdc.CdcTableConfiguration!>!
+SqlCdc.SqlCdcConfiguration.Tables.set -> void
+SqlCdc.SqlCdcConnectionFactory
+SqlCdc.SqlCdcConnectionFactory.ConnectionString.get -> string!
+SqlCdc.SqlCdcConnectionFactory.OpenConnectionAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Data.SqlClient.SqlConnection!>!
+SqlCdc.SqlCdcConnectionFactory.SqlCdcConnectionFactory(string! connectionString, System.Func<Microsoft.Data.SqlClient.SqlAuthenticationParameters!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Microsoft.Data.SqlClient.SqlAuthenticationToken!>!>? accessTokenCallback = null) -> void
+SqlCdc.SqlCdcDeadLetterSink
+SqlCdc.SqlCdcDeadLetterSink.DeleteAsync(long id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+SqlCdc.SqlCdcDeadLetterSink.DeleteAsync(string! changeKey, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+SqlCdc.SqlCdcDeadLetterSink.ReadAsync(int maxCount = 100, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<SqlCdc.CdcDeadLetterRecord!>!>!
+SqlCdc.SqlCdcDeadLetterSink.SqlCdcDeadLetterSink(SqlCdc.ICdcConnectionFactory! connections, string! schema = "dbo", string! table = "cdc_dead_letter", bool createTableIfMissing = true, System.TimeSpan? commandTimeout = null) -> void
+SqlCdc.SqlCdcDeadLetterSink.SqlCdcDeadLetterSink(string! connectionString, string! schema = "dbo", string! table = "cdc_dead_letter", bool createTableIfMissing = true, System.TimeSpan? commandTimeout = null) -> void
+SqlCdc.SqlCdcDeadLetterSink.WriteAsync(SqlCdc.CdcDeadLetter! deadLetter, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.SqlCdcDiagnostics
+SqlCdc.SqlCdcHealthCheck
+SqlCdc.SqlCdcHealthCheck.CheckHealthAsync(Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult>!
+SqlCdc.SqlCdcHealthCheck.SqlCdcHealthCheck(SqlCdc.SqlCdcWatcher! watcher, SqlCdc.SqlCdcHealthCheckOptions? options = null) -> void
+SqlCdc.SqlCdcHealthCheckOptions
+SqlCdc.SqlCdcHealthCheckOptions.MaxStandbyDuration.get -> System.TimeSpan?
+SqlCdc.SqlCdcHealthCheckOptions.MaxStandbyDuration.set -> void
+SqlCdc.SqlCdcHealthCheckOptions.MaxTimeSinceLastPoll.get -> System.TimeSpan?
+SqlCdc.SqlCdcHealthCheckOptions.MaxTimeSinceLastPoll.set -> void
+SqlCdc.SqlCdcHealthCheckOptions.SqlCdcHealthCheckOptions() -> void
+SqlCdc.SqlCdcHealthCheckOptions.UnhealthyAfterConsecutiveFailures.get -> int
+SqlCdc.SqlCdcHealthCheckOptions.UnhealthyAfterConsecutiveFailures.set -> void
+SqlCdc.SqlCdcStateStore
+SqlCdc.SqlCdcStateStore.GetLastLsnAsync(string! captureInstance, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+SqlCdc.SqlCdcStateStore.SaveLastLsnAsync(string! captureInstance, byte[]! lsn, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.SqlCdcStateStore.SqlCdcStateStore(SqlCdc.ICdcConnectionFactory! connections, string! schema = "dbo", string! table = "cdc_watermark", bool createTableIfMissing = true, System.TimeSpan? commandTimeout = null) -> void
+SqlCdc.SqlCdcStateStore.SqlCdcStateStore(string! connectionString, string! schema = "dbo", string! table = "cdc_watermark", bool createTableIfMissing = true, System.TimeSpan? commandTimeout = null) -> void
+SqlCdc.SqlCdcWatcher
+SqlCdc.SqlCdcWatcher.Changes.get -> System.Collections.Generic.IAsyncEnumerable<SqlCdc.CdcChange!>!
+SqlCdc.SqlCdcWatcher.Channel.get -> System.Threading.Channels.Channel<SqlCdc.CdcChange!>!
+SqlCdc.SqlCdcWatcher.DisposeAsync() -> System.Threading.Tasks.ValueTask
+SqlCdc.SqlCdcWatcher.GetStatus() -> SqlCdc.CdcWatcherStatus!
+SqlCdc.SqlCdcWatcher.IsLeader.get -> bool
+SqlCdc.SqlCdcWatcher.IsRunning.get -> bool
+SqlCdc.SqlCdcWatcher.Name.get -> string!
+SqlCdc.SqlCdcWatcher.StartAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.SqlCdcWatcher.StopAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+SqlCdc.SqlCdcWatcherBuilder
+SqlCdc.SqlCdcWatcherBuilder.Build() -> SqlCdc.SqlCdcWatcher!
+SqlCdc.SqlCdcWatcherBuilder.StartFrom(SqlCdc.CdcStartMode startMode) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseAccessTokenCallback(System.Func<Microsoft.Data.SqlClient.SqlAuthenticationParameters!, System.Threading.CancellationToken, System.Threading.Tasks.Task<Microsoft.Data.SqlClient.SqlAuthenticationToken!>!>! accessTokenCallback) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseConnectionFactory(SqlCdc.ICdcConnectionFactory! connectionFactory) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseConnectionFactory(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<Microsoft.Data.SqlClient.SqlConnection!>!>! openConnection) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseConnectionString(string! connectionString) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseLeaseProvider(SqlCdc.ICdcLeaseProvider! leaseProvider) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseLogger(Microsoft.Extensions.Logging.ILogger! logger) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseSingleActiveInstance(string? leaseName = null) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.UseStateStore(SqlCdc.ICdcStateStore! stateStore) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WatchTable(string! schema, string! table, string? captureInstance = null) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WatchTable(string! schema, string! table, string? captureInstance, System.Collections.Generic.IReadOnlyList<string!>? columns) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WatchTables(params (string! Schema, string! Table)[]! tables) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithBatchSize(int batchSize) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithChannelCapacity(int capacity) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithCheckpointMode(SqlCdc.CdcCheckpointMode checkpointMode) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithCommandTimeout(System.TimeSpan commandTimeout) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithHandlerRetry(int maxAttempts, System.TimeSpan? retryDelay = null) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithLeaseKeepaliveInterval(System.TimeSpan leaseKeepaliveInterval) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithLeaseRetryDelay(System.TimeSpan leaseRetryDelay) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithMaxBatchesPerTablePerPoll(int maxBatches) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithName(string! name) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithoutSingleActiveInstance() -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithPollInterval(System.TimeSpan pollInterval) -> SqlCdc.SqlCdcWatcherBuilder!
+SqlCdc.SqlCdcWatcherBuilder.WithRetryDelay(System.TimeSpan retryDelay) -> SqlCdc.SqlCdcWatcherBuilder!
+static Microsoft.Extensions.DependencyInjection.SqlCdcHealthCheckExtensions.AddKeyedSqlCdc(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder! builder, string! watcherName, string? name = null, Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus? failureStatus = null, System.Collections.Generic.IEnumerable<string!>? tags = null, System.Action<SqlCdc.SqlCdcHealthCheckOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder!
+static Microsoft.Extensions.DependencyInjection.SqlCdcHealthCheckExtensions.AddSqlCdc(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder! builder, string! name = "sqlcdc", Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus? failureStatus = null, System.Collections.Generic.IEnumerable<string!>? tags = null, System.Action<SqlCdc.SqlCdcHealthCheckOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddCdcBatchChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddCdcChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddCdcChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! table) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddCdcChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string? schema, string! table) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddCdcDeadLetterSink(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, SqlCdc.ICdcDeadLetterSink! sink) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddCdcDeadLetterSink<TSink>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedCdcBatchChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! watcherName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedCdcChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! watcherName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedCdcChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! watcherName, string! table) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedCdcChangeHandler<THandler>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! watcherName, string? schema, string! table) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedCdcDeadLetterSink(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! watcherName, SqlCdc.ICdcDeadLetterSink! sink) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedCdcDeadLetterSink<TSink>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! watcherName) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedSqlCdc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<SqlCdc.SqlCdcWatcherBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddKeyedSqlCdc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! name, System.Action<SqlCdc.SqlCdcWatcherBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddSqlCdc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration! configuration, System.Action<SqlCdc.SqlCdcWatcherBuilder!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.SqlCdcServiceCollectionExtensions.AddSqlCdc(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<SqlCdc.SqlCdcWatcherBuilder!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static SqlCdc.CdcChange.operator !=(SqlCdc.CdcChange? left, SqlCdc.CdcChange? right) -> bool
+static SqlCdc.CdcChange.operator ==(SqlCdc.CdcChange? left, SqlCdc.CdcChange? right) -> bool
+static SqlCdc.CdcDeadLetter.operator !=(SqlCdc.CdcDeadLetter? left, SqlCdc.CdcDeadLetter? right) -> bool
+static SqlCdc.CdcDeadLetter.operator ==(SqlCdc.CdcDeadLetter? left, SqlCdc.CdcDeadLetter? right) -> bool
+static SqlCdc.CdcDeadLetterRecord.operator !=(SqlCdc.CdcDeadLetterRecord? left, SqlCdc.CdcDeadLetterRecord? right) -> bool
+static SqlCdc.CdcDeadLetterRecord.operator ==(SqlCdc.CdcDeadLetterRecord? left, SqlCdc.CdcDeadLetterRecord? right) -> bool
+static SqlCdc.CdcTableStatus.operator !=(SqlCdc.CdcTableStatus? left, SqlCdc.CdcTableStatus? right) -> bool
+static SqlCdc.CdcTableStatus.operator ==(SqlCdc.CdcTableStatus? left, SqlCdc.CdcTableStatus? right) -> bool
+static SqlCdc.CdcTableSubscription.operator !=(SqlCdc.CdcTableSubscription? left, SqlCdc.CdcTableSubscription? right) -> bool
+static SqlCdc.CdcTableSubscription.operator ==(SqlCdc.CdcTableSubscription? left, SqlCdc.CdcTableSubscription? right) -> bool
+static SqlCdc.CdcWatcherStatus.operator !=(SqlCdc.CdcWatcherStatus? left, SqlCdc.CdcWatcherStatus? right) -> bool
+static SqlCdc.CdcWatcherStatus.operator ==(SqlCdc.CdcWatcherStatus? left, SqlCdc.CdcWatcherStatus? right) -> bool
+static SqlCdc.SqlCdcWatcherBuilder.Create() -> SqlCdc.SqlCdcWatcherBuilder!
